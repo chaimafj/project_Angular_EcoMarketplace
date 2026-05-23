@@ -355,6 +355,23 @@
         color: #fff;
       }
     }
+
+    .toolbar-select {
+      border: 1px solid #cfddeb;
+      background: #fff;
+      color: #274d7f;
+      border-radius: 999px;
+      padding: 0.5rem 0.95rem;
+      font-size: 0.86rem;
+      font-weight: 700;
+      min-width: 220px;
+
+      &:focus {
+        outline: none;
+        border-color: #9ebcdc;
+        box-shadow: 0 0 0 3px rgba(43, 123, 187, 0.12);
+      }
+    }
   }
 
   .products-load-error {

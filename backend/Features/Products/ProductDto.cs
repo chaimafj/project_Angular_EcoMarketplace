@@ -35,6 +35,8 @@ namespace EcoMarketplace.API.Helpers.DTOs
     public class CreateProductDto
     {
         public int? SellerId { get; set; }
+        public string? SellerUsername { get; set; }
+        public string? SellerEmail { get; set; }
         public string Title { get; set; }
         public string Description { get; set; }
         public decimal Price { get; set; }

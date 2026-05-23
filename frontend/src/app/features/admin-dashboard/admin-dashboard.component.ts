@@ -1,7 +1,7 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnDestroy, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { TimeoutError } from 'rxjs';
+import { Subscription, TimeoutError, interval } from 'rxjs';
 import { finalize, timeout } from 'rxjs/operators';
 import { AuthService } from '../../Services/auth.service';
 import {
@@ -34,7 +34,7 @@ interface PlatformStats {
   templateUrl: './admin-dashboard.component.html',
   styleUrl: './admin-dashboard.component.scss'
 })
-export class AdminDashboardComponent implements OnInit {
+export class AdminDashboardComponent implements OnInit, OnDestroy {
   currentTab: 'overview' | 'users' | 'products' | 'stats' = 'overview';
   
   user: any;
@@ -58,11 +58,16 @@ export class AdminDashboardComponent implements OnInit {
 
   users: AdminUser[] = [];
   products: AdminProduct[] = [];
+  productsLoading = false;
   productsLoadError = '';
+  productsLastUpdatedAt: Date | null = null;
   
   searchQuery = '';
   filterRole = 'all';
-  showAllProducts = false;
+  showAllProducts = true;
+  productCategoryFilter = 'all';
+  private productsRealtimeSubscription?: Subscription;
+  private readonly productsRefreshIntervalMs = 5000;
 
   constructor(
     public authService: AuthService,
@@ -75,12 +80,23 @@ export class AdminDashboardComponent implements OnInit {
     this.loadAdminData();
   }
 
+  ngOnDestroy(): void {
+    this.stopProductsRealtime();
+  }
+
   setTab(tab: 'overview' | 'users' | 'products' | 'stats'): void {
+    const leavingProductsTab = this.currentTab === 'products' && tab !== 'products';
     this.currentTab = tab;
+
+    if (leavingProductsTab) {
+      this.stopProductsRealtime();
+    }
+
     if (tab === 'users') this.loadUsers();
     if (tab === 'products') {
-      this.showAllProducts = false;
+      this.showAllProducts = true;
       this.loadProducts();
+      this.startProductsRealtime();
     }
     if (tab === 'stats') this.loadDetailedStats();
   }
@@ -129,23 +145,29 @@ export class AdminDashboardComponent implements OnInit {
     });
   }
 
-  loadProducts(): void {
-    this.loading = true;
+  loadProducts(showLoading: boolean = true): void {
+    if (showLoading) {
+      this.productsLoading = true;
+    }
     this.productsLoadError = '';
 
     this.adminService.getProducts()
       .pipe(
         timeout(10000),
         finalize(() => {
-          this.loading = false;
+          if (showLoading) {
+            this.productsLoading = false;
+          }
         })
       )
       .subscribe({
         next: (products) => {
           this.products = products ?? [];
+          this.productsLastUpdatedAt = new Date();
         },
         error: (error) => {
           this.products = [];
+          this.productsLastUpdatedAt = new Date();
           if (error instanceof TimeoutError) {
             this.productsLoadError = 'Le chargement des produits a expire. Verifiez que le backend repond.';
             return;
@@ -156,13 +178,43 @@ export class AdminDashboardComponent implements OnInit {
       });
   }
 
+  private startProductsRealtime(): void {
+    if (this.productsRealtimeSubscription) return;
+
+    this.productsRealtimeSubscription = interval(this.productsRefreshIntervalMs).subscribe(() => {
+      this.loadProducts(false);
+    });
+  }
+
+  private stopProductsRealtime(): void {
+    this.productsRealtimeSubscription?.unsubscribe();
+    this.productsRealtimeSubscription = undefined;
+  }
+
   setProductDisplayMode(showAll: boolean): void {
     this.showAllProducts = showAll;
   }
 
   getDisplayedProducts(): AdminProduct[] {
-    if (this.showAllProducts) return this.products;
-    return this.products.filter((product) => !this.isProductValidated(product));
+    const baseList = this.showAllProducts
+      ? this.products
+      : this.products.filter((product) => !this.isProductValidated(product));
+
+    if (this.productCategoryFilter === 'all') {
+      return baseList;
+    }
+
+    return baseList.filter((product) =>
+      String(product.category || '').toLowerCase() === this.productCategoryFilter.toLowerCase()
+    );
+  }
+
+  getAvailableProductCategories(): string[] {
+    return [...new Set(
+      this.products
+        .map((product) => String(product.category || '').trim())
+        .filter((category) => !!category)
+    )].sort((a, b) => a.localeCompare(b));
   }
 
   loadDetailedStats(): void {

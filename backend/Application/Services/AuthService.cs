@@ -92,7 +92,6 @@ namespace EcoMarketplace.API.Services
         private string GenerateJwtToken(User user)
         {
             // Pour le développement, on retourne un token simple
-            // Dans un environnement de production, utilisez un vrai JWT
             return $"fake-jwt-token-for-user-{user.Id}";
         }
     }

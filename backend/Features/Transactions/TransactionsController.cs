@@ -83,7 +83,7 @@ namespace EcoMarketplace.API.Controllers
             var ecoPointsAwarded = (ecoScoreBreakdown.FinalScore / 10) * dto.Quantity; // Award points based on score and quantity
             buyer.TotalPoints += ecoPointsAwarded;
 
-            // Recalculate buyer's overall eco score as average of all purchased products
+            // Recalculer le score éco global de l'acheteur comme la moyenne de tous les produits achetés
             var buyerTransactions = await _dbContext.Transactions
                 .Where(t => t.BuyerId == dto.BuyerId && t.TransactionType == TransactionType.Purchase)
                 .Include(t => t.Product)

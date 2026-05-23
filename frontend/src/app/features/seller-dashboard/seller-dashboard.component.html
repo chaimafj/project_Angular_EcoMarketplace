@@ -318,6 +318,9 @@
 
         <div class="sales-chart mt-4">
           <h3>Produits achetés par les acheteurs</h3>
+          <small class="text-muted" *ngIf="salesLastUpdatedAt">
+            Mise a jour auto toutes les 5s - Derniere sync: {{ salesLastUpdatedAt | date:'HH:mm:ss' }}
+          </small>
 
           <div *ngIf="sellerSales.length === 0" class="text-muted">
             Aucune vente enregistrée pour le moment.

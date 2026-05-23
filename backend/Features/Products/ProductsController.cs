@@ -134,36 +134,32 @@ namespace EcoMarketplace.API.Controllers
         {
             try
             {
-                // Pour le développement, on accepte un sellerId depuis le frontend.
-                // Dans un environnement réel, récupérez l'ID depuis le token JWT.
-                int sellerId = createProductDto.SellerId ?? 1;
+                if (!createProductDto.SellerId.HasValue)
+                {
+                    return BadRequest(new { message = "SellerId is required" });
+                }
 
+                int sellerId = createProductDto.SellerId.Value;
                 var seller = await _userRepository.GetByIdAsync(sellerId);
+                if (seller == null && !string.IsNullOrWhiteSpace(createProductDto.SellerUsername))
+                {
+                    seller = await _userRepository.GetByUsernameAsync(createProductDto.SellerUsername.Trim());
+                }
+
+                if (seller == null && !string.IsNullOrWhiteSpace(createProductDto.SellerEmail))
+                {
+                    seller = await _userRepository.GetByEmailAsync(createProductDto.SellerEmail.Trim());
+                }
+
                 if (seller == null)
                 {
-                    // Réutiliser un vendeur de test existant pour éviter les doublons
-                    seller = await _userRepository.GetByUsernameAsync("testseller");
-
-                    if (seller == null)
+                    return BadRequest(new
                     {
-                        // Créer un vendeur de test si nécessaire
-                        seller = new User
-                        {
-                            Email = "seller.test@ecomarketplace.local",
-                            Username = "testseller",
-                            PasswordHash = "test",
-                            FirstName = "Test",
-                            LastName = "Seller",
-                            ProfilePictureUrl = "https://ui-avatars.com/api/?name=Test+Seller",
-                            Role = UserRole.Seller,
-                            IsActive = true
-                        };
-
-                        seller = await _userRepository.AddAsync(seller);
-                    }
-
-                    sellerId = seller.Id;
+                        message = "Seller account not found. Please log in again and retry."
+                    });
                 }
+
+                sellerId = seller.Id;
 
                 var product = _mapper.Map<Product>(createProductDto);
                 product.SellerId = sellerId;

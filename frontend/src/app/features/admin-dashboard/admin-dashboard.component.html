@@ -219,7 +219,7 @@
         <div class="products-head-row">
           <h2>Gestion des Produits</h2>
 
-          <div class="products-toolbar" *ngIf="!loading">
+          <div class="products-toolbar">
             <button
               class="toolbar-btn"
               [class.active]="!showAllProducts"
@@ -232,18 +232,25 @@
               (click)="setProductDisplayMode(true)">
               Afficher tous les produits
             </button>
+
+            <select class="toolbar-select" [(ngModel)]="productCategoryFilter">
+              <option value="all">Toutes les catégories</option>
+              <option *ngFor="let category of getAvailableProductCategories()" [value]="category">
+                {{ category }}
+              </option>
+            </select>
           </div>
         </div>
-        
-        <div *ngIf="loading" class="text-center text-muted">
+
+        <div *ngIf="productsLoading" class="text-center text-muted">
           <p>Chargement des produits...</p>
         </div>
 
-        <div *ngIf="!loading && productsLoadError" class="products-load-error">
+        <div *ngIf="!productsLoading && productsLoadError" class="products-load-error">
           {{ productsLoadError }}
         </div>
 
-        <div class="table-wrap" *ngIf="!loading && !productsLoadError && getDisplayedProducts().length > 0">
+        <div class="table-wrap" *ngIf="!productsLoading && !productsLoadError && getDisplayedProducts().length > 0">
         <table class="products-table">
           <thead>
             <tr>
@@ -273,13 +280,6 @@
               <td>{{ product.salesCount }}</td>
               <td>{{ product.createdAt | date:'dd/MM/yyyy' }}</td>
               <td>
-                <button
-                  class="btn-sm"
-                  [ngClass]="isProductValidated(product) ? 'btn-primary' : 'btn-success'"
-                  [disabled]="isProductValidated(product)"
-                  (click)="approveProduct(product.id)">
-                  {{ isProductValidated(product) ? '✓ Validé' : '✓ Valider' }}
-                </button>
                 <button class="btn-sm btn-danger" (click)="rejectProduct(product.id)">
                   🗑️ Supprimer définitivement
                 </button>
@@ -289,7 +289,7 @@
         </table>
         </div>
 
-        <div *ngIf="!loading && !productsLoadError && getDisplayedProducts().length === 0" class="empty-state">
+        <div *ngIf="!productsLoading && !productsLoadError && getDisplayedProducts().length === 0" class="empty-state">
           <p>{{ showAllProducts ? 'Aucun produit disponible' : 'Aucun produit à modérer' }}</p>
         </div>
       </div>

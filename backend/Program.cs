@@ -44,7 +44,7 @@ builder.Services.AddSwaggerGen();
 
 var app = builder.Build();
 
-// Ensure database exists (without wiping data)
+// Assurez-vous que la base de données existe (sans effacer les données)
 using (var scope = app.Services.CreateScope())
 {
     var dbContext = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
@@ -62,7 +62,7 @@ using (var scope = app.Services.CreateScope())
         ADD COLUMN IF NOT EXISTS ""ShippingCity"" text NULL,
         ADD COLUMN IF NOT EXISTS ""ShippingPostalCode"" text NULL;");
 
-    // Cleanup: hide demo/default products and products from specific demo sellers.
+    // masquer les produits de démonstration par défaut ainsi que les produits de certains vendeurs de démonstration.
     var sellerUsernamesToCleanup = new[] { "sellerflow", "seller", "testseller" };
     var defaultProductTitlesToCleanup = new[]
     {
@@ -144,7 +144,7 @@ using (var scope = app.Services.CreateScope())
     }
 }
 
-// Configure the HTTP request pipeline.
+// Configure the HTTP request pipeline
 if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();

@@ -38,6 +38,8 @@ export interface ProductFilter {
 
 export interface CreateProductRequest {
   sellerId?: number;
+  sellerUsername?: string;
+  sellerEmail?: string;
   title: string;
   description: string;
   price: number;

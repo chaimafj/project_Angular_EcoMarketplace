@@ -1,10 +1,11 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnDestroy, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Product, ProductService } from '../../Services/product.service';
 import { AuthService } from '../../Services/auth.service';
 import { SellerSale, TransactionService } from '../../Services/transaction.service';
+import { Subscription, interval } from 'rxjs';
 
 interface SalesData {
   month: string;
@@ -20,16 +21,19 @@ interface SalesData {
   templateUrl: './seller-dashboard.component.html',
   styleUrl: './seller-dashboard.component.scss'
 })
-export class SellerDashboardComponent implements OnInit {
+export class SellerDashboardComponent implements OnInit, OnDestroy {
   currentTab: 'add' | 'manage' | 'sales' | 'environmental' = 'manage';
   
   user: any;
   loading = false;
   products: Product[] = [];
   sellerSales: SellerSale[] = [];
+  salesLastUpdatedAt: Date | null = null;
   salesMessage = '';
   salesMessageType: 'success' | 'error' = 'success';
   confirmingSaleIds: Record<number, boolean> = {};
+  private salesRealtimeSubscription?: Subscription;
+  private readonly salesRefreshIntervalMs = 5000;
   imageIndexes: Record<string, number> = {};
   productImagePreviews: string[] = [];
   private readonly fallbackImage = 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?auto=format&fit=crop&w=900&q=80';
@@ -83,32 +87,45 @@ export class SellerDashboardComponent implements OnInit {
   }
 
   ngOnInit(): void {
+    this.user = this.authService.getCurrentUser();
     this.loadMyProducts();
     this.loadMySales();
+  }
+
+  ngOnDestroy(): void {
+    this.stopSalesRealtime();
   }
 
   setTab(tab: 'add' | 'manage' | 'sales' | 'environmental'): void {
     this.currentTab = tab;
     if (tab === 'sales') {
       this.loadMySales();
+      this.startSalesRealtime();
+    } else {
+      this.stopSalesRealtime();
     }
   }
 
-  loadMySales(): void {
+  loadMySales(preserveMessage: boolean = false): void {
     const currentUser = this.authService.getCurrentUser();
     if (!currentUser) {
       this.sellerSales = [];
+      this.salesLastUpdatedAt = new Date();
       return;
     }
 
     this.transactionService.getBySeller(Number(currentUser.id)).subscribe({
       next: (sales) => {
         this.sellerSales = sales ?? [];
-        this.salesMessage = '';
+        if (!preserveMessage) {
+          this.salesMessage = '';
+        }
+        this.salesLastUpdatedAt = new Date();
         this.refreshSalesData();
       },
       error: () => {
         this.sellerSales = [];
+        this.salesLastUpdatedAt = new Date();
         this.refreshSalesData();
       }
     });
@@ -120,25 +137,49 @@ export class SellerDashboardComponent implements OnInit {
 
     this.salesMessage = '';
     this.confirmingSaleIds[sale.id] = true;
+    const previousStatus = sale.status;
+
+    // Optimistic UI update so button/status changes instantly.
+    this.sellerSales = this.sellerSales.map((currentSale) =>
+      currentSale.id === sale.id
+        ? { ...currentSale, status: 'completed' }
+        : currentSale
+    );
+    this.refreshSalesData();
 
     this.transactionService.updateSaleStatus(sellerId, sale.id, { status: 'completed' }).subscribe({
       next: () => {
-        this.sellerSales = this.sellerSales.map((currentSale) =>
-          currentSale.id === sale.id
-            ? { ...currentSale, status: 'completed' }
-            : currentSale
-        );
+        this.loadMySales(true);
         this.refreshSalesData();
         this.salesMessageType = 'success';
         this.salesMessage = `Commande #${sale.id} confirmee avec succes.`;
         delete this.confirmingSaleIds[sale.id];
       },
       error: () => {
+        this.sellerSales = this.sellerSales.map((currentSale) =>
+          currentSale.id === sale.id
+            ? { ...currentSale, status: previousStatus }
+            : currentSale
+        );
+        this.refreshSalesData();
         this.salesMessageType = 'error';
         this.salesMessage = `Impossible de confirmer la commande #${sale.id}.`;
         delete this.confirmingSaleIds[sale.id];
       }
     });
+  }
+
+  private startSalesRealtime(): void {
+    if (this.salesRealtimeSubscription) return;
+
+    this.salesRealtimeSubscription = interval(this.salesRefreshIntervalMs).subscribe(() => {
+      this.loadMySales(true);
+    });
+  }
+
+  private stopSalesRealtime(): void {
+    this.salesRealtimeSubscription?.unsubscribe();
+    this.salesRealtimeSubscription = undefined;
   }
 
   isPendingSale(sale: SellerSale): boolean {
@@ -198,6 +239,12 @@ export class SellerDashboardComponent implements OnInit {
       return;
     }
 
+    const currentUser = this.authService.getCurrentUser();
+    if (!currentUser) {
+      alert('Session introuvable. Veuillez vous reconnecter.');
+      return;
+    }
+
     this.loading = true;
     const formValue = this.publishForm.value;
     const imageUrl = String(formValue.image || '').trim();
@@ -218,7 +265,9 @@ export class SellerDashboardComponent implements OnInit {
 
     // Préparer les données pour l'API
     const productRequest = {
-      sellerId: this.user?.id,
+      sellerId: Number(currentUser.id),
+      sellerUsername: currentUser.username,
+      sellerEmail: currentUser.email,
       title: formValue.title,
       description: formValue.description,
       price: parseFloat(formValue.price),
@@ -242,6 +291,7 @@ export class SellerDashboardComponent implements OnInit {
     this.productService.createProduct(productRequest).subscribe({
       next: (createdProduct) => {
         console.log('✅ Produit créé avec succès:', createdProduct);
+        this.user = currentUser;
         this.loading = false;
         alert('Produit publié avec succès!');
         this.publishForm.reset();

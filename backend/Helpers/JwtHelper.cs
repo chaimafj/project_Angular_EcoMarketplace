@@ -7,7 +7,7 @@ namespace EcoMarketplace.API.Helpers
     {
         public static string GenerateToken(User user)
         {
-            // Placeholder - generate JWT in real implementation
+            // generate JWT in real implementation
             return $"token-for-user-{user.Id}";
         }
     }

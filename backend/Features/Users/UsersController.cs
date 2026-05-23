@@ -30,7 +30,7 @@ namespace EcoMarketplace.API.Controllers
         [HttpGet("me")]
         public async Task<IActionResult> Me()
         {
-            // Placeholder: return first user if any
+            // return first user if any
             var users = await _userRepository.GetAllAsync();
             var first = System.Linq.Enumerable.FirstOrDefault(users);
             if (first == null) return NotFound();

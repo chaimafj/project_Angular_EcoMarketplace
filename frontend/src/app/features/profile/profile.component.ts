@@ -124,6 +124,8 @@ export class ProfileComponent implements OnInit {
 
     const payload: CreateProductRequest = {
       sellerId: user.id,
+      sellerUsername: user.username,
+      sellerEmail: user.email,
       title: formValue.title ?? '',
       description: formValue.description ?? '',
       price: Number(formValue.price ?? 0),
